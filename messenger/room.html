@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8"/>
+    <title>Chat Room</title>
+    <style>
+        #chat-log {
+            width: 100%;
+            height: 400px;
+            border: 1px solid #ccc;
+            overflow-y: scroll;
+            padding: 10px;
+            margin-bottom: 10px;
+        }
+        .message {
+            margin-bottom: 10px;
+        }
+        .message .sender {
+            font-weight: bold;
+        }
+        .message .timestamp {
+            font-size: 0.8em;
+            color: #999;
+        }
+    </style>
+</head>
+<body>
+    <h1>Chat Room: {{ room.name }}</h1>
+    
+    <div id="chat-log">
+        {% for message in messages %}
+        <div class="message">
+            <span class="sender">{{ message.sender.username }}</span>:
+            <span class="content">{{ message.content }}</span>
+            <span class="timestamp">{{ message.created_at }}</span>
+        </div>
+        {% endfor %}
+    </div>
+    
+    <input id="chat-message-input" type="text" size="100">
+    <button id="chat-message-submit">Send</button>
+    
+    <script>
+        const roomId = {{ room.id }};
+        const token = "{{ request.session.jwt_token }}"; // باید توکن JWT در session ذخیره شده باشد
+        
+        const chatSocket = new WebSocket(
+            'ws://' + window.location.host + '/ws/chat/' + roomId + '/?token=' + token
+        );
+        
+        chatSocket.onmessage = function(e) {
+            const data = JSON.parse(e.data);
+            const messageElement = document.createElement('div');
+            messageElement.classList.add('message');
+            
+            messageElement.innerHTML = `
+                <span class="sender">${data.sender}</span>:
+                <span class="content">${data.message}</span>
+                <span class="timestamp">${new Date(data.timestamp).toLocaleString()}</span>
+            `;
+            
+            document.querySelector('#chat-log').appendChild(messageElement);
+            document.querySelector('#chat-log').scrollTop = document.querySelector('#chat-log').scrollHeight;
+        };
+        
+        chatSocket.onclose = function(e) {
+            console.error('Chat socket closed unexpectedly');
+        };
+        
+        document.querySelector('#chat-message-input').focus();
+        document.querySelector('#chat-message-input').onkeyup = function(e) {
+            if (e.keyCode === 13) {  // enter key
+                document.querySelector('#chat-message-submit').click();
+            }
+        };
+        
+        document.querySelector('#chat-message-submit').onclick = function(e) {
+            const messageInputDom = document.querySelector('#chat-message-input');
+            const message = messageInputDom.value;
+            
+            chatSocket.send(JSON.stringify({
+                'message': message
+            }));
+            
+            messageInputDom.value = '';
+        };
+    </script>
+</body>
+</html>
